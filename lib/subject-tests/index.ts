@@ -30,9 +30,19 @@ type Loader = () => Promise<TestPaper>;
 // Order here = order of Test 1, Test 2, ... in the list.
 const PAPERS: Record<TestSubjectId, Loader[]> = {
   physics: [
-    // () => import("./papers/physics-test-1").then((m) => m.default),
+    () => import("./papers/physics-test-1").then((m) => m.default),
+    () => import("./papers/physics-test-2").then((m) => m.default),
+    () => import("./papers/physics-test-3").then((m) => m.default),
+    () => import("./papers/physics-test-4").then((m) => m.default),
+    () => import("./papers/physics-test-5").then((m) => m.default),
+    () => import("./papers/physics-test-6").then((m) => m.default),
+    () => import("./papers/physics-test-7").then((m) => m.default),
+    () => import("./papers/physics-test-8").then((m) => m.default),
   ],
-  "physical-chemistry": [],
+  "physical-chemistry": [
+    () => import("./papers/physical-test-1").then((m) => m.default),
+    () => import("./papers/physical-test-2").then((m) => m.default),
+  ],
   "inorganic-chemistry": [
     () => import("./papers/inorganic-test-1").then((m) => m.default),
     () => import("./papers/inorganic-test-2").then((m) => m.default),
