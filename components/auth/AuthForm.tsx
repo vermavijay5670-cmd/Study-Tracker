@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { AlertCircle, ArrowRight, Lock, Mail, Moon, Sun } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { migrateLocalDataToAccount } from "@/lib/localMigration";
 import { useTheme } from "@/lib/ThemeContext";
 import "./auth.css";
+import { safeNextPath } from "@/lib/safeRedirect";
 
 interface AuthFormProps {
   mode: "login" | "signup";
@@ -22,8 +23,6 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/today";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,7 +62,8 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
       await migrateLocalDataToAccount(supabase);
-      router.push(next);
+      // read at the moment of login (not during render) so the page itself stays static; only plain same-site paths are followed
+      router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")));
       router.refresh();
     }
   }
@@ -189,6 +189,13 @@ export function AuthForm({ mode }: AuthFormProps) {
           </>
         )}
       </p>
+      {mode === "signup" && (
+        <p className="mt-3 text-center text-[12px] auth-muted">
+          <Link href="/privacy" className={authLinkCls}>
+            How your data is handled
+          </Link>
+        </p>
+      )}
     </AuthShell>
   );
 }

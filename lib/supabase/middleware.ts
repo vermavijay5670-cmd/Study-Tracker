@@ -1,11 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, warnIfSupabaseMissing } from "./env";
+import { isProtectedRoute } from "../appRoutes";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key";
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth"];
 
 export async function updateSession(request: NextRequest) {
+  warnIfSupabaseMissing();
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -31,9 +31,10 @@ export async function updateSession(request: NextRequest) {
     // Supabase unreachable: treat as signed out rather than failing the whole page request.
   }
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((p) => (p === "/" ? path === "/" : path === p || path.startsWith(p + "/")));
 
-  if (!signedIn && !isPublic) {
+  // Only the real signed-in pages send a visitor to the login page. Anything else (a mistyped or old URL) is left
+  // alone so it gets a proper 404 — redirecting every unknown URL to /login looks like a "soft 404" to search engines.
+  if (!signedIn && isProtectedRoute(path)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);

@@ -46,7 +46,7 @@ export function ProfileForm() {
         </span>
         <h2 className="text-[24px] font-semibold text-white sm:text-[28px]">Tell us who&apos;s studying</h2>
         <p className="mt-2 text-[13.5px] text-white/45">
-          Just so the app can greet you properly — nothing here is sent anywhere, it stays on your device.
+          Just so the app can greet you properly. It&apos;s saved with your tracker — and to your account once you sign in.
         </p>
 
         <div className="mt-6 space-y-4">

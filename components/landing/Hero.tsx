@@ -28,7 +28,7 @@ export function Hero() {
         <motion.div aria-hidden className="absolute inset-0" style={{ y: photoY, scale: photoScale }}>
           <Image
             src="/images/hero-future-doctor.webp"
-            alt="A desk scene with medical textbooks, a white coat and stethoscope, and motivational notes — a future doctor's study corner at sunset"
+            alt=""
             fill
             priority
             className="object-cover"
@@ -99,9 +99,9 @@ export function Hero() {
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         >
-          <h2 className="text-[30px] font-semibold leading-[1.15] text-white sm:text-[38px]">
-            Your path to the white coat, <span className="text-[#60A5FA]">finally organized.</span>
-          </h2>
+          <h1 className="text-[30px] font-semibold leading-[1.15] text-white sm:text-[38px]">
+            Your NEET UG study tracker: <span className="text-[#60A5FA]">your path to the white coat, finally organized.</span>
+          </h1>
           <p className="mx-auto mt-5 max-w-[480px] text-[16px] leading-relaxed text-white/50">
             Track study hours, revise every NCERT chapter on schedule, and watch your progress build —
             countdown, stopwatch, planner, and dashboard, all in one place.
@@ -117,9 +117,19 @@ export function Hero() {
             </Link>
             <span className="flex items-center gap-1.5 text-[13px] text-white/40">
               <ShieldCheck size={13} strokeWidth={1.75} />
-              Free, sign-up — your data stays on your device
+              Free to use — your progress is saved to your account and syncs across your devices
             </span>
           </div>
+          <p className="mt-5 text-[13.5px] text-white/45">
+            New here?{" "}
+            <Link href="/signup" className="font-medium text-[#93C5FD] underline-offset-4 hover:underline">
+              Create a free account
+            </Link>
+            {" · "}
+            <Link href="/login" className="font-medium text-[#93C5FD] underline-offset-4 hover:underline">
+              Log in
+            </Link>
+          </p>
         </motion.div>
       </section>
     </>

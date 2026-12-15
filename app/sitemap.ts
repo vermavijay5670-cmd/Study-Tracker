@@ -1,26 +1,8 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
 
-const BASE_URL = "https://study-tracker-green-nine.vercel.app";
-
+// Only pages worth showing in search results. (Login/forgot-password are "noindex", and the app screens need a login.)
+// No lastModified/priority/changeFrequency: they'd be guesses, and search engines ignore guesses.
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: BASE_URL,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 1,
-    },
-    {
-      url: `${BASE_URL}/login`,
-      lastModified: new Date(),
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-    {
-      url: `${BASE_URL}/signup`,
-      lastModified: new Date(),
-      changeFrequency: "yearly",
-      priority: 0.5,
-    },
-  ];
+  return [{ url: SITE_URL }, { url: `${SITE_URL}/signup` }, { url: `${SITE_URL}/privacy` }];
 }

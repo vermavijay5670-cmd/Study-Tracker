@@ -1,4 +1,4 @@
-const CACHE_NAME = "neet-tracker-cache-v3";
+const CACHE_NAME = "neet-tracker-cache-v4";
 const PRECACHE_URLS = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -15,26 +15,44 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first for navigations (so you always get the latest deployed page),
-// cache-first for static assets (images, icons) as an offline fallback.
+// Pages: network first, so you always get the latest deploy (the saved copy is only used offline).
+// Images and icons: shown instantly from the saved copy, but re-fetched in the background every time so a
+// replaced image appears on the next visit — and only successful (200) responses are ever saved.
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
-  const isStaticAsset = request.destination === "image" || request.url.includes("/icons/");
+  // Only handle this site's own files. Calls to Supabase and other services go straight to the network.
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isStaticAsset = request.destination === "image" || url.pathname.startsWith("/icons/");
 
   if (isStaticAsset) {
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        return res;
-      }))
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(request).then((cached) => {
+          const refresh = fetch(request).then((res) => {
+            if (res.ok) cache.put(request, res.clone());
+            return res;
+          });
+          if (cached) {
+            // keep the worker alive until the background refresh finishes; ignore its failure (offline)
+            try {
+              event.waitUntil(refresh.catch(() => {}));
+            } catch {
+              refresh.catch(() => {});
+            }
+            return cached;
+          }
+          return refresh;
+        })
+      )
     );
     return;
   }
 
   event.respondWith(
-    fetch(request).catch(() => caches.match(request))
+    fetch(request).catch(() => caches.match(request).then((saved) => saved || Response.error()))
   );
 });

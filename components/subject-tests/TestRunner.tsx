@@ -95,7 +95,8 @@ export function TestRunner({
   }
   function clearAnswer() {
     setAnswers((a) => {
-      const { [q.id]: _removed, ...rest } = a;
+      const rest = { ...a };
+      delete rest[q.id];
       return rest;
     });
   }

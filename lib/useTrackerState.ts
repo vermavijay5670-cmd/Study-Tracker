@@ -5,6 +5,7 @@ import { CHAPTERS, SUBTOPICS } from "./data";
 import { MAX_SYLLABUS_ITEMS, MAX_TESTS, SYLLABUS_TEXT_MAX, TEST_TITLE_MAX } from "./tests";
 import { addDays, daysBetween, dateKey, parseKey, todayKey } from "./date-utils";
 import { createSupabaseBrowserClient } from "./supabase/client";
+import { pushStateToCloud, RETRY_DELAYS_MS } from "./cloudSync";
 import type { User } from "@supabase/supabase-js";
 import type { ChapterState, ChapterSubtopic, TestEvent, Difficulty, PracticeTag, Goal, PracticeKey, QuizProgress, QuizDoneRecord, Subject, SubjectStats, Streaks, TrackerState } from "./types";
 
@@ -290,7 +291,7 @@ function bootstrap(supabase: ReturnType<typeof createSupabaseBrowserClient>): Pr
         }
 
         // local is newer (or cloud had nothing) — push it up so the cloud row exists/matches
-        void supabase.from(TABLE).upsert({ user_id: currentUser.id, state: local }).then(() => {});
+        void pushStateToCloud(supabase, currentUser.id, local); // failure is logged; the next edit/boot retries
         return (bootResult = { user: currentUser, state: local, replaced });
       } catch {
         // Offline or Supabase unreachable: carry on with the local copy instead of showing "Loading…" forever.
@@ -325,6 +326,10 @@ export function useTrackerState() {
   const [user, setUser] = useState<User | null>(() => bootResult?.user ?? null);
   const supabaseRef = useRef(createSupabaseBrowserClient());
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryCountRef = useRef(0);
+  const dirtyRef = useRef(false); // a local change hasn't reached the cloud yet
+  const userRef = useRef(user);
   const skipNextPushRef = useRef(false); // true right after we adopt cloud data, so we don't immediately echo it back
   const instanceId = useRef(Math.random().toString(36).slice(2));
   const stateRef = useRef(state);
@@ -369,6 +374,9 @@ export function useTrackerState() {
     stateRef.current = state;
   }, [state]);
   useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+  useEffect(() => {
     hydratedRef.current = hydrated;
   }, [hydrated]);
 
@@ -405,6 +413,54 @@ export function useTrackerState() {
     };
   }, []);
 
+  // Save the newest state to the account now. A failed save is retried with growing delays instead of
+  // being dropped, because the cloud copy is what other devices (and a fresh browser) will load.
+  const pushLatest = useCallback(async () => {
+    const u = userRef.current;
+    if (!u) return;
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    const snapshot = stateRef.current;
+    const ok = await pushStateToCloud(supabaseRef.current, u.id, snapshot);
+    if (ok) {
+      retryCountRef.current = 0;
+      if (stateRef.current === snapshot) dirtyRef.current = false; // nothing newer since
+      return;
+    }
+    if (retryCountRef.current >= 12) return; // give up for now; coming back online / the next edit tries again
+    const delay = RETRY_DELAYS_MS[Math.min(retryCountRef.current, RETRY_DELAYS_MS.length - 1)];
+    retryCountRef.current += 1;
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      if (dirtyRef.current) void pushLatest();
+    }, delay);
+  }, []);
+
+  // Push unsaved changes straight away when it matters: the tab is hidden or closing, the connection
+  // is back, or this screen is being left (its pending debounce timer is cancelled on unmount).
+  useEffect(() => {
+    if (!user) return;
+    const flush = () => {
+      if (!dirtyRef.current) return;
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      void pushLatest();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("online", flush);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("online", flush);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flush();
+    };
+  }, [user, pushLatest]);
+
   // 2) Whenever state changes: always mirror to the local cache immediately (fast, resilient),
   //    and debounce a push to Supabase so we're not writing on every keystroke.
   useEffect(() => {
@@ -424,34 +480,49 @@ export function useTrackerState() {
     }
     if (!user) return;
 
+    dirtyRef.current = true;
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     syncTimerRef.current = setTimeout(() => {
-      supabaseRef.current.from(TABLE).upsert({ user_id: user.id, state }).then(() => {});
+      void pushLatest();
     }, SYNC_DEBOUNCE_MS);
 
     return () => {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     };
-  }, [state, hydrated, user]);
+  }, [state, hydrated, user, pushLatest]);
 
-  const signOut = useCallback(async () => {
-    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-    // flush any pending change before signing out
-    if (user) {
-      await supabaseRef.current.from(TABLE).upsert({ user_id: user.id, state });
-    }
-    bootResult = null;
-    bootPromise = null;
-    await supabaseRef.current.auth.signOut();
-    // don't leave this account's data in the browser for the next person who signs in
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-      window.localStorage.removeItem(OWNER_KEY);
-    } catch {
-      /* ignore */
-    }
-    clearLocalBackups();
-  }, [user, state]);
+  /**
+   * Signs out. The latest changes are saved to the account first; if that save fails (offline, expired
+   * session) nothing is signed out unless `force` is set, and in that case this device's copy is KEPT —
+   * it's the only place the newest changes exist. (The owner tag stops another account from ever seeing it.)
+   */
+  const signOut = useCallback(
+    async (opts?: { force?: boolean }): Promise<{ signedOut: boolean; saved: boolean }> => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      const saved = user ? await pushStateToCloud(supabaseRef.current, user.id, stateRef.current) : true;
+      if (!saved && !opts?.force) return { signedOut: false, saved: false };
+      bootResult = null;
+      bootPromise = null;
+      await supabaseRef.current.auth.signOut();
+      // No session any more, so stop trying to save with it (the kept device copy syncs next sign-in).
+      dirtyRef.current = false;
+      retryCountRef.current = 0;
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      if (saved) {
+        // don't leave this account's data in the browser for the next person who signs in
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+          window.localStorage.removeItem(OWNER_KEY);
+        } catch {
+          /* ignore */
+        }
+        clearLocalBackups();
+      }
+      return { signedOut: true, saved };
+    },
+    [user]
+  );
 
   const setDailyGoalHours = useCallback((hours: number) => {
     setState((s) => ({ ...s, dailyGoalHours: Number.isFinite(hours) ? hours : 0 }));

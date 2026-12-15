@@ -53,7 +53,15 @@ export function PageShell({ children, wide = false }: { children: React.ReactNod
   }, [pathname]);
 
   async function handleSignOut() {
-    await signOut();
+    let result = await signOut();
+    if (!result.signedOut) {
+      // The final save to the account failed (offline / expired session) — don't silently drop those changes.
+      const proceed = window.confirm(
+        "Your latest changes couldn't be saved to your account (are you offline?).\n\nThey're kept on this device and will sync the next time you log in here. Sign out anyway?"
+      );
+      if (!proceed) return;
+      result = await signOut({ force: true });
+    }
     router.push("/login");
     router.refresh();
   }

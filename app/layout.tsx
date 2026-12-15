@@ -8,14 +8,13 @@ import { SettingsHost } from "@/components/ui/settings/SettingsHost";
 import { TimerAlarmHost } from "@/components/ui/TimerAlarmHost";
 import { TopRightDock } from "@/components/ui/TopRightDock";
 import { ThoughtPopupHost } from "@/components/thoughts/ThoughtPopupHost";
-
-const SITE_URL = "https://study-tracker-green-nine.vercel.app";
+import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "NEET Study Tracker — Study Log, Planner & Question Bank for NEET UG",
-  description:
-    "A free study tracker built for NEET UG aspirants: daily study log, NCERT chapter planner for Physics, Chemistry and Biology, a countdown to exam day, and a growing question bank with quiz mode.",
+  title: { default: SITE_TITLE, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   keywords: [
     "NEET UG",
     "NEET study tracker",
@@ -45,15 +44,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: SITE_URL,
-    title: "NEET Study Tracker — Study Log, Planner & Question Bank for NEET UG",
-    description:
-      "Track daily study hours, plan every NCERT chapter, count down to exam day, and practice with a growing NEET question bank.",
-    siteName: "NEET Study Tracker",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    siteName: SITE_NAME,
+    locale: "en_IN",
   },
   twitter: {
-    card: "summary",
-    title: "NEET Study Tracker",
-    description: "Study log, chapter planner, and question bank for NEET UG prep.",
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 

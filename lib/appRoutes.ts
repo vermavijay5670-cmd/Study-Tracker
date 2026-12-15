@@ -5,3 +5,10 @@ export const APP_ROUTES = ["/today", "/study-log", "/planner", "/question-practi
 export function isAppRoute(pathname: string): boolean {
   return APP_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
 }
+
+/** Pages that need a login: the app sections plus the tests page (which, unlike the sections, shows no floating dock). */
+export const PROTECTED_ROUTES = [...APP_ROUTES, "/tests"];
+
+export function isProtectedRoute(pathname: string): boolean {
+  return PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
+}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 const HOME_URL = "https://neetstudy-tracker.lovable.app/";
@@ -16,7 +17,17 @@ export function LandingFooter() {
       </div>
       <div className="mt-4 flex flex-col items-center justify-between gap-3 text-[12.5px] text-white/35 sm:flex-row">
         <span>Study Tracker — built for NEET UG aspirants.</span>
-        <span>Your data stays on your device.</span>
+        <nav aria-label="Footer" className="flex items-center gap-4">
+          <Link href="/signup" className="transition-colors hover:text-white/70">
+            Sign up
+          </Link>
+          <Link href="/login" className="transition-colors hover:text-white/70">
+            Log in
+          </Link>
+          <Link href="/privacy" className="transition-colors hover:text-white/70">
+            Privacy
+          </Link>
+        </nav>
       </div>
     </footer>
   );
